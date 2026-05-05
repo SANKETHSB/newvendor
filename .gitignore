@@ -1,0 +1,52 @@
+# Frontend
+node_modules
+dist
+dist-ssr
+*.local
+.env
+.env.local
+.env.*.local
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Backend
+target/
+*.class
+*.jar
+*.war
+*.ear
+hs_err_pid*
+.mvn/
+mvnw
+mvnw.cmd
+
+# Logs
+logs/
+*.log
+
+# OS
+Thumbs.db
+
+# Local uploads (development)
+uploads/
+
+# H2 local database files
+backend/data/
+*.mv.db
+*.trace.db
+*.lock.db
+
+# TypeScript / Vite generated artifacts (should NOT be committed)
+frontend/vite.config.js
+frontend/vite.config.d.ts
+frontend/tsconfig.tsbuildinfo
+frontend/tsconfig.node.tsbuildinfo
