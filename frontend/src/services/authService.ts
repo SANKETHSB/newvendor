@@ -1,9 +1,11 @@
 import api from './axiosInstance';
-import type { ApiResponse, LoginRequest, LoginResponse, PasswordResetConfirm, PasswordResetRequest } from '../types';
+import type { ApiResponse, LoginRequest, LoginResponse, PasswordResetConfirm, PasswordResetRequest, VendorRegistrationRequest } from '../types';
 
 export const authService = {
   login: (req: LoginRequest) =>
-    api.post<ApiResponse<LoginResponse>>('/auth/login', req).then((r) => r.data.data),
+    api.post<ApiResponse<LoginResponse>>('/auth/login', req).then((r) => r.data),
+  register: (req: VendorRegistrationRequest) =>
+    api.post<ApiResponse<{ vendorId: number; message: string }>>('/vendors/register', req).then((r) => r.data),
   refresh: (refreshToken: string) =>
     api.post<ApiResponse<LoginResponse>>('/auth/refresh-token', { refreshToken }).then((r) => r.data.data),
   resetPassword: (req: PasswordResetRequest) =>

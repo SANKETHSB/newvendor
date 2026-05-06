@@ -10,9 +10,13 @@
     "lint": "eslint . --ext ts,tsx"
   },
   "dependencies": {
+    "@types/bootstrap": "^5.2.10",
     "axios": "^1.7.7",
+    "bootstrap": "^5.3.8",
+    "framer-motion": "^12.38.0",
     "lucide-react": "^0.460.0",
     "react": "^18.3.1",
+    "react-bootstrap": "^2.10.10",
     "react-dom": "^18.3.1",
     "react-hot-toast": "^2.4.1",
     "react-router-dom": "^6.27.0",

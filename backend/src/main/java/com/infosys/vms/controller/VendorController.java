@@ -36,7 +36,7 @@ public class VendorController {
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<VendorResponseDTO>> register(@Valid @RequestBody VendorRegistrationRequestDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(vendorService.registerVendor(dto), "Vendor registered, pending approval"));
+                .body(ApiResponse.success(vendorService.registerVendor(dto), "Registration submitted. Please verify your email to complete registration."));
     }
 
     @GetMapping

@@ -8,6 +8,7 @@ import com.infosys.vms.dto.response.ApprovalTimeMetricsDTO;
 import com.infosys.vms.dto.response.ComplianceDocumentResponseDTO;
 import com.infosys.vms.dto.response.VendorResponseDTO;
 import com.infosys.vms.dto.response.VendorSummaryDTO;
+import com.infosys.vms.entity.PendingVendorRegistration;
 import com.infosys.vms.entity.User;
 import com.infosys.vms.entity.Vendor;
 import com.infosys.vms.enums.AuditAction;
@@ -18,6 +19,7 @@ import com.infosys.vms.exception.BusinessRuleViolationException;
 import com.infosys.vms.exception.DuplicateResourceException;
 import com.infosys.vms.exception.ResourceNotFoundException;
 import com.infosys.vms.exception.UnauthorizedAccessException;
+import com.infosys.vms.repository.PendingVendorRegistrationRepository;
 import com.infosys.vms.repository.UserRepository;
 import com.infosys.vms.repository.VendorRepository;
 import com.infosys.vms.util.InputSanitizer;
@@ -41,6 +43,7 @@ public class VendorService {
 
     private final VendorRepository vendorRepository;
     private final UserRepository userRepository;
+    private final PendingVendorRegistrationRepository pendingVendorRepository;
     private final PasswordEncoder passwordEncoder;
     private final ModelMapper modelMapper;
     private final AuditLogService auditLogService;
@@ -60,55 +63,49 @@ public class VendorService {
         String address       = InputSanitizer.clean(dto.getAddress());
         String name          = InputSanitizer.clean(dto.getName());
 
-        // --- Duplicate detection ---
+        // --- Duplicate detection (check both existing users/vendors AND pending registrations) ---
         if (userRepository.existsByEmail(contactEmail)) {
             throw new DuplicateResourceException("User with email already exists");
+        }
+        if (pendingVendorRepository.existsByEmail(contactEmail)) {
+            throw new DuplicateResourceException("A registration with this email is already pending verification");
         }
         if (vendorRepository.existsByGstNumber(gstNumber)) {
             throw new DuplicateResourceException("Vendor with GST " + gstNumber + " already exists");
         }
+        if (pendingVendorRepository.existsByGstNumber(gstNumber)) {
+            throw new DuplicateResourceException("A registration with this GST number is already pending verification");
+        }
         if (vendorRepository.existsByRegistrationId(registrationId)) {
             throw new DuplicateResourceException("Vendor with Registration ID " + registrationId + " already exists");
         }
+        if (pendingVendorRepository.existsByRegistrationId(registrationId)) {
+            throw new DuplicateResourceException("A registration with this Registration ID is already pending verification");
+        }
 
-        // Self-registered vendor: email NOT yet verified. Admin-created users stay auto-verified.
-        User user = User.builder()
+        // --- Store in pending table (User and Vendor will be created AFTER email verification) ---
+        PendingVendorRegistration pending = PendingVendorRegistration.builder()
                 .name(name)
                 .email(contactEmail)
                 .password(passwordEncoder.encode(dto.getPassword()))
-                .role(UserRole.VENDOR)
-                .isActive(true)
-                .isLocked(false)
-                .failedLoginAttempts(0)
-                .isEmailVerified(false)
-                .build();
-        user = userRepository.save(user);
-
-        Vendor vendor = Vendor.builder()
-                .user(user)
                 .companyName(companyName)
                 .gstNumber(gstNumber)
                 .registrationId(registrationId)
-                .contactEmail(contactEmail)
                 .contactPhone(contactPhone)
                 .address(address)
-                .status(VendorStatus.PENDING_APPROVAL)
-                .isCompliant(true)
+                .expiresAt(java.time.LocalDateTime.now().plusHours(48)) // 48 hours to verify
                 .build();
-        vendor = vendorRepository.save(vendor);
+        pending = pendingVendorRepository.save(pending);
 
-        // --- Audit trail for the registration submission itself ---
-        auditLogService.logAnonymous(contactEmail, AuditAction.REGISTER, "Vendor", vendor.getId(),
-                "Registered: " + companyName, null);
-
-        // --- Kick off email verification (link valid 24h) ---
+        // --- Send email verification link ---
         emailVerificationService.issue(contactEmail);
 
-        notifyAdmins("New Vendor Registration",
-                "Vendor " + vendor.getCompanyName() + " has registered and is pending approval.",
-                NotificationType.VENDOR_APPROVAL);
-
-        return toResponse(vendor);
+        // --- Return a response indicating verification is needed ---
+        return VendorResponseDTO.builder()
+                .companyName(companyName)
+                .contactEmail(contactEmail)
+                .status(VendorStatus.PENDING_APPROVAL)
+                .build();
     }
 
     /**

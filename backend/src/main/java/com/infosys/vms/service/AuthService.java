@@ -66,6 +66,26 @@ public class AuthService {
                     "Please verify your email before logging in. Check your inbox for the verification link.");
         }
 
+        // Check if vendor is approved (for VENDOR role only)
+        if (user.getRole().name().equals("VENDOR")) {
+            Optional<Vendor> vendorOpt = vendorRepository.findByUserId(user.getId());
+            if (vendorOpt.isPresent()) {
+                Vendor vendor = vendorOpt.get();
+                if (vendor.getStatus().name().equals("PENDING_APPROVAL")) {
+                    throw new UnauthorizedAccessException(
+                            "Your vendor registration is pending admin approval. You will receive an email once approved.");
+                }
+                if (vendor.getStatus().name().equals("REJECTED")) {
+                    throw new UnauthorizedAccessException(
+                            "Your vendor registration has been rejected. Please contact admin for more information.");
+                }
+                if (vendor.getStatus().name().equals("NON_COMPLIANT")) {
+                    throw new UnauthorizedAccessException(
+                            "Your vendor account is non-compliant. Please contact admin to resolve compliance issues.");
+                }
+            }
+        }
+
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             int attempts = user.getFailedLoginAttempts() == null ? 0 : user.getFailedLoginAttempts();
             attempts++;
